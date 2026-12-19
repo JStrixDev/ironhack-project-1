@@ -252,3 +252,57 @@ resource "aws_instance" "database" {
     Name = "${var.project_name}-database-instance"
   }
 }
+
+
+#--------------------------------
+# Generate Ansible Inventory
+#--------------------------------
+resource "local_file" "ssh_config" {
+  filename = "${path.module}/../ansible/ssh.cfg"
+
+  content = <<-EOT
+    Host frontend-instance1
+      HostName ${aws_instance.frontend.public_ip}
+      User ubuntu
+      IdentityFile ${var.ssh_key_path}
+      StrictHostKeyChecking no
+      UserKnownHostsFile /dev/null
+
+    Host backend-instance1
+      HostName ${aws_instance.backend.private_ip}
+      User ubuntu
+      IdentityFile ${var.ssh_key_path}
+      ProxyJump frontend-instance1
+      StrictHostKeyChecking no
+      UserKnownHostsFile /dev/null
+
+    Host db-instance1
+      HostName ${aws_instance.database.private_ip}
+      User ubuntu
+      IdentityFile ${var.ssh_key_path}
+      ProxyJump frontend-instance1
+      StrictHostKeyChecking no
+      UserKnownHostsFile /dev/null
+  EOT
+}
+
+
+
+resource "local_file" "ansible_inventory" {
+  filename = "${path.module}/../ansible/inventory.ini"
+
+  content = <<-EOT
+    [frontend]
+    frontend-instance1
+
+    [backend]
+    backend-instance1
+
+    [db]
+    db-instance1
+
+    [all:vars]
+    backend_ip=${aws_instance.backend.private_ip}
+    db_ip=${aws_instance.database.private_ip}
+  EOT
+}

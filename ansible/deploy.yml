@@ -1,0 +1,107 @@
+- name: Install Docker
+  hosts: all
+  become: yes
+  tasks:
+    - name: Update apt cache
+      ansible.builtin.apt:
+        update_cache: yes
+
+    - name: Install Docker
+      ansible.builtin.apt:
+        name: 
+          - docker.io
+          - python3-docker
+        state: present
+    
+    - name: Start Docker service
+      ansible.builtin.service:
+        name: docker
+        state: started
+        enabled: yes
+    
+    - name: Add user to Docker group
+      ansible.builtin.user:
+        name: "ubuntu"
+        groups: docker
+        append: yes
+
+- name: Deploy PostgreSQL
+  hosts: db
+  become: yes
+  tasks:
+    - name: Run PostgreSQL container
+      community.docker.docker_container:
+        name: postgres
+        image: postgres:15-alpine
+        state: started
+        restart_policy: always
+        env:
+          POSTGRES_USER: "postgres"
+          POSTGRES_PASSWORD: "postgres"
+          POSTGRES_DB: "postgres"
+        ports:
+          - "5432:5432"
+
+- name: Deploy Redis
+  hosts: backend
+  become: yes
+  tasks:
+    - name: Create docker network for Redis + Worker
+      community.docker.docker_network:
+        name: backend_network
+        state: present
+
+    - name: Run Redis container
+      community.docker.docker_container:
+        name: redis
+        image: redis:alpine
+        state: started
+        restart_policy: always
+        ports:
+          - "6379:6379"
+        networks:
+          - name: backend_network
+
+    - name: Run Worker container
+      community.docker.docker_container:
+        name: worker
+        image: josemapm107/worker:latest
+        pull: yes
+        state: started
+        restart_policy: always
+        env:
+          REDIS_HOST: "redis"
+          DB_HOST: "{{ db_ip }}"
+          DB_USER: "postgres"
+          DB_PASSWORD: "postgres"
+          DB_NAME: "postgres"
+        networks:
+          - name: backend_network
+
+- name: Deploy vote and result
+  hosts: frontend
+  become: yes
+  tasks:
+    - name: Run Vote container
+      community.docker.docker_container:
+        name: vote
+        image: josemapm107/vote:latest
+        state: started
+        restart_policy: always
+        ports:
+          - "8080:80"
+        env:
+          REDIS_HOST: "{{ backend_ip }}"
+
+    - name: Run Result container
+      community.docker.docker_container:
+        name: result
+        image: josemapm107/result:latest
+        pull: yes
+        state: started
+        recreate: yes
+        restart_policy: always
+        ports:
+          - "8081:80"
+        etc_hosts:
+          db: "{{ db_ip }}"

@@ -27,3 +27,9 @@ variable "ami_id" {
   type        = string
   default     = "ami-09210fce700e4843a"
 }
+
+variable "ssh_key_path" {
+  description = "The path to the SSH private key for accessing the instances"
+  type        = string
+  default     = "/home/josemapm107/.ssh/josemanuel-dvpt-ec2-key.pem"
+}

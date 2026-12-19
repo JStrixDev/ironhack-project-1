@@ -28,3 +28,6 @@ crash.log
 *.pem
 *.pub
 *.env
+
+ansible/inventory.ini
+ansible/ssh.cfg
